@@ -6,6 +6,7 @@ import com.invex.employeeservice.dto.EmployeeResponseDTO;
 import com.invex.employeeservice.dto.EmployeeUpdateDTO;
 import com.invex.employeeservice.service.EmployeeService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import javax.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -48,8 +50,10 @@ public class EmployeeController {
     @PostMapping
     @Operation(summary = "Insert one or multiple employees in a single request")
     public ResponseEntity<List<EmployeeResponseDTO>> createEmployees(
-            @RequestBody @Valid List<EmployeeRequestDTO> employeeRequests) {
-        List<EmployeeResponseDTO> created = employeeService.createEmployees(employeeRequests);
+            @RequestBody @Valid List<EmployeeRequestDTO> employeeRequests,
+            @Parameter(description = "Unique key to make the request safe to retry. Same key with the same body returns the original response.")
+            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
+        List<EmployeeResponseDTO> created = employeeService.createEmployees(employeeRequests, idempotencyKey);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 

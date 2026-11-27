@@ -4,6 +4,7 @@ import com.invex.employeeservice.dto.EmployeeRequestDTO;
 import com.invex.employeeservice.dto.EmployeeResponseDTO;
 import com.invex.employeeservice.dto.EmployeeUpdateDTO;
 import com.invex.employeeservice.exception.BadRequestException;
+import com.invex.employeeservice.exception.IdempotencyConflictException;
 import com.invex.employeeservice.exception.ResourceNotFoundException;
 import com.invex.employeeservice.mapper.EmployeeMapper;
 import com.invex.employeeservice.model.Employee;
@@ -103,7 +104,7 @@ class EmployeeServiceImplTest {
 
         when(employeeRepository.saveAll(anyList())).thenReturn(List.of(sampleEmployee));
 
-        List<EmployeeResponseDTO> result = employeeService.createEmployees(List.of(request));
+        List<EmployeeResponseDTO> result = employeeService.createEmployees(List.of(request), null);
 
         assertEquals(1, result.size());
         assertEquals("Carlos", result.get(0).getFirstName());
@@ -112,7 +113,53 @@ class EmployeeServiceImplTest {
 
     @Test
     void createEmployees_WhenEmpty_ThrowsBadRequest() {
-        assertThrows(BadRequestException.class, () -> employeeService.createEmployees(Collections.emptyList()));
+        assertThrows(BadRequestException.class, () -> employeeService.createEmployees(Collections.emptyList(), "key-1"));
+    }
+
+    @Test
+    void createEmployees_WithNewIdempotencyKey_CreatesEmployees() {
+        when(employeeRepository.saveAll(anyList())).thenReturn(List.of(sampleEmployee));
+
+        List<EmployeeResponseDTO> result = employeeService.createEmployees(List.of(sampleRequest()), "key-1");
+
+        assertEquals("Carlos", result.get(0).getFirstName());
+        verify(employeeRepository, times(1)).saveAll(anyList());
+    }
+
+    @Test
+    void createEmployees_WithRepeatedKeyAndSameBody_ReturnsStoredResponseWithoutInserting() {
+        when(employeeRepository.saveAll(anyList())).thenReturn(List.of(sampleEmployee));
+        List<EmployeeResponseDTO> first = employeeService.createEmployees(List.of(sampleRequest()), "key-1");
+
+        List<EmployeeResponseDTO> replayed = employeeService.createEmployees(List.of(sampleRequest()), "key-1");
+
+        assertSame(first, replayed);
+        verify(employeeRepository, times(1)).saveAll(anyList());
+    }
+
+    @Test
+    void createEmployees_WithReusedKeyAndDifferentBody_ThrowsConflict() {
+        when(employeeRepository.saveAll(anyList())).thenReturn(List.of(sampleEmployee));
+        employeeService.createEmployees(List.of(sampleRequest()), "key-1");
+        EmployeeRequestDTO different = sampleRequest();
+        different.setPosition("Tech Lead");
+
+        assertThrows(IdempotencyConflictException.class,
+                () -> employeeService.createEmployees(List.of(different), "key-1"));
+        verify(employeeRepository, times(1)).saveAll(anyList());
+    }
+
+    private EmployeeRequestDTO sampleRequest() {
+        return EmployeeRequestDTO.builder()
+                .firstName("Carlos")
+                .middleName("Alberto")
+                .paternalLastName("Gomez")
+                .maternalLastName("Perez")
+                .age(32)
+                .gender("Male")
+                .birthDate(LocalDate.of(1992, 5, 15))
+                .position("Senior Java Developer")
+                .build();
     }
 
     @Test

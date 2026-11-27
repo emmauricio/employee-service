@@ -12,7 +12,7 @@ public interface EmployeeService {
 
     EmployeeResponseDTO getEmployeeById(Long id);
 
-    List<EmployeeResponseDTO> createEmployees(List<EmployeeRequestDTO> employeeRequests);
+    List<EmployeeResponseDTO> createEmployees(List<EmployeeRequestDTO> employeeRequests, String idempotencyKey);
 
     EmployeeResponseDTO updateEmployee(Long id, EmployeeUpdateDTO employeeUpdateDTO);
 
